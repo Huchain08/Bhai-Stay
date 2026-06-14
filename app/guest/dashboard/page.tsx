@@ -1,222 +1,272 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { 
-  DoorOpen, Calendar, User, Phone, 
-  CheckCircle, Clock, MapPin, QrCode,
-  ArrowRight, ShieldCheck
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { DoorOpen, Calendar, User, Phone, CheckCircle, Clock, MapPin, LogOut, Plus } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import toast from "react-hot-toast";
 
 export default function GuestDashboard() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [passes, setPasses] = useState<any[]>([]);
   const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    date: "",
+    visitor_name: "",
+    contact: "",
     purpose: "Meeting Student",
-    hostRoom: ""
+    host_room: ""
   });
+
+  useEffect(() => {
+    fetchPasses();
+  }, []);
+
+  async function fetchPasses() {
+    try {
+      const { data, error } = await supabase
+        .from("visitor_logs")
+        .select("*")
+        .order("check_in", { ascending: false })
+        .limit(10);
+      
+      if (error) {
+        console.error("Error fetching passes:", error);
+      } else if (data) {
+        setPasses(data);
+      }
+    } catch (err) {
+      console.error("Fetch error:", err);
+    }
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      console.log("Inserting data:", formData);
+      
+      const { data, error } = await supabase
+        .from("visitor_logs")
+        .insert([{
+          visitor_name: formData.visitor_name,
+          contact: formData.contact,
+          purpose: formData.purpose,
+          host_room: formData.host_room,
+          check_in: new Date().toISOString()
+        }])
+        .select();
+
+      if (error) {
+        console.error("Supabase error:", error);
+        throw error;
+      }
+
+      console.log("Success:", data);
+      toast.success("Gate pass generated successfully!");
+      setFormData({ visitor_name: "", contact: "", purpose: "Meeting Student", host_room: "" });
+      fetchPasses();
+    } catch (err: any) {
+      console.error("Full error:", err);
+      toast.error(err.message || "Failed to generate pass. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("guest_user");
+    toast.success("Logged out successfully");
+    router.push("/role-selection");
+  };
+
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
-      {/* Top Nav */}
-      <motion.header 
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        className="bg-white border-b border-gray-200 sticky top-0 z-50"
-      >
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-emerald-600 rounded-lg flex items-center justify-center">
+            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center shadow-lg">
               <DoorOpen className="w-5 h-5 text-white" />
             </div>
-            <span className="text-lg font-bold text-slate-900 tracking-tight">Guest Portal</span>
-          </div>
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 text-sm text-slate-600">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Secure Access</span>
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">Guest Portal</h1>
+              <p className="text-xs text-gray-500">Visitor Management System</p>
             </div>
-            <button className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-              Logout
-            </button>
           </div>
+          
+          <button
+            onClick={handleLogout}
+            className="flex items-center space-x-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
+          </button>
         </div>
-      </motion.header>
+      </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-10">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Request a Gate Pass</h1>
-          <p className="text-slate-500 mt-1">Fill in the details below to generate your digital entry pass.</p>
-        </motion.div>
-
+      <main className="max-w-6xl mx-auto px-6 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Form Section */}
-          <motion.div 
+          {/* Gate Pass Form */}
+          <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-            className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm p-8"
+            className="lg:col-span-2"
           >
-            <form className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700">Full Name</label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input 
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      type="text" 
-                      placeholder="John Smith" 
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700">Phone Number</label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input 
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      type="tel" 
-                      placeholder="+1 (555) 000-0000" 
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                    />
-                  </div>
-                </div>
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">Request Gate Pass</h2>
+                <p className="text-gray-600">Fill in visitor details to generate entry pass</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700">Visit Date</label>
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input 
-                      name="date"
-                      value={formData.date}
-                      onChange={handleChange}
-                      type="date" 
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                    />
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Visitor Name *
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                      <input
+                        name="visitor_name"
+                        value={formData.visitor_name}
+                        onChange={handleChange}
+                        type="text"
+                        required
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                        placeholder="John Smith"
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700">Host Room Number</label>
-                  <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input 
-                      name="hostRoom"
-                      value={formData.hostRoom}
-                      onChange={handleChange}
-                      type="text" 
-                      placeholder="e.g., 301-A" 
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                    />
-                  </div>
-                </div>
-              </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Purpose of Visit</label>
-                <select 
-                  name="purpose"
-                  value={formData.purpose}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all appearance-none"
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Contact Number *
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                      <input
+                        name="contact"
+                        value={formData.contact}
+                        onChange={handleChange}
+                        type="tel"
+                        required
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                        placeholder="+91 98765 43210"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Purpose of Visit *
+                    </label>
+                    <select
+                      name="purpose"
+                      value={formData.purpose}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    >
+                      <option>Meeting Student</option>
+                      <option>Official Work</option>
+                      <option>Attending Event</option>
+                      <option>Delivery</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Host Room Number
+                    </label>
+                    <div className="relative">
+                      <MapPin className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                      <input
+                        name="host_room"
+                        value={formData.host_room}
+                        onChange={handleChange}
+                        type="text"
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                        placeholder="e.g., 301-A"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-4 rounded-xl font-semibold hover:from-emerald-700 hover:to-teal-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg"
                 >
-                  <option>Meeting Student</option>
-                  <option>Official Work</option>
-                  <option>Attending Event</option>
-                  <option>Other</option>
-                </select>
-              </div>
-
-              <div className="pt-4">
-                <button 
-                  type="button"
-                  className="w-full flex items-center justify-center space-x-2 bg-slate-900 text-white py-3 rounded-lg font-medium hover:bg-slate-800 transition-colors"
-                >
-                  <span>Generate Gate Pass</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <Plus className="w-5 h-5" />
+                  <span>{loading ? "Generating Pass..." : "Generate Gate Pass"}</span>
                 </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </motion.div>
 
-          {/* Active Pass Section */}
+          {/* Stats & Recent Passes */}
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
             className="space-y-6"
           >
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h3 className="text-sm font-semibold text-slate-900 mb-4 flex items-center">
-                <QrCode className="w-4 h-4 mr-2 text-emerald-600" />
-                Active Pass
-              </h3>
-              
-              <div className="bg-slate-50 rounded-xl p-6 border border-dashed border-slate-300 text-center">
-                <div className="w-32 h-32 bg-white mx-auto rounded-lg p-2 shadow-sm mb-4 flex items-center justify-center">
-                  {/* Simulated QR Code */}
-                  <div className="w-full h-full bg-slate-900 rounded" style={{
-                    backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 5px, #fff 5px, #fff 10px), repeating-linear-gradient(-45deg, transparent, transparent 5px, #fff 5px, #fff 10px)',
-                    backgroundSize: '20px 20px'
-                  }}></div>
+            <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-xl p-6">
+              <h3 className="text-lg font-semibold mb-4">Today's Stats</h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-emerald-100">Total Visitors</span>
+                  <span className="text-2xl font-bold">{passes.length}</span>
                 </div>
-                <p className="text-xs text-slate-500 uppercase tracking-wider font-medium">Scan at Entry Gate</p>
-              </div>
-
-              <div className="mt-6 space-y-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-500">Status</span>
-                  <span className="flex items-center text-emerald-600 font-medium">
-                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> Approved
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-500">Valid Until</span>
-                  <span className="text-slate-900 font-medium">Today, 10:00 PM</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-emerald-100">Active Now</span>
+                  <span className="text-2xl font-bold">{passes.filter(p => !p.check_out).length}</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h3 className="text-sm font-semibold text-slate-900 mb-4 flex items-center">
-                <Clock className="w-4 h-4 mr-2 text-slate-400" />
-                Recent Visits
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                <Clock className="w-5 h-5 mr-2 text-emerald-600" />
+                Recent Gate Passes
               </h3>
-              <div className="space-y-4">
-                <div className="flex items-start space-x-3 pb-4 border-b border-gray-100">
-                  <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+              
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {passes.map((pass) => (
+                  <div key={pass.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow bg-gray-50">
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <h4 className="font-semibold text-gray-900">{pass.visitor_name}</h4>
+                        <p className="text-sm text-gray-600">{pass.contact}</p>
+                      </div>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        pass.check_out ? "bg-gray-200 text-gray-700" : "bg-emerald-100 text-emerald-700"
+                      }`}>
+                        {pass.check_out ? "Exited" : "Active"}
+                      </span>
+                    </div>
+                    
+                    <div className="text-xs text-gray-500 space-y-1">
+                      <p>Purpose: {pass.purpose}</p>
+                      {pass.host_room && <p>Room: {pass.host_room}</p>}
+                      <p>Check-in: {new Date(pass.check_in).toLocaleString()}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">Visit to Room 301-A</p>
-                    <p className="text-xs text-slate-500 mt-0.5">June 10, 2026 • 2:00 PM</p>
+                ))}
+                
+                {passes.length === 0 && (
+                  <div className="text-center py-8 text-gray-500">
+                    <Clock className="w-12 h-12 mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">No gate passes yet</p>
                   </div>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <Clock className="w-4 h-4 text-slate-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">Visit to Room 205-B</p>
-                    <p className="text-xs text-slate-500 mt-0.5">May 28, 2026 • 11:30 AM</p>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </motion.div>

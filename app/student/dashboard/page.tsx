@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Home, Receipt, MessageSquare, Calendar, 
   LogOut, Bell, User, Utensils, AlertCircle,
   TrendingUp, DoorOpen, Wifi, Droplets,
-  MoreHorizontal, CheckCircle, Clock, XCircle
+  MoreHorizontal, CheckCircle, Clock, XCircle,
+  Camera
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
+import { supabase } from "@/lib/supabase";
+import toast from "react-hot-toast";
+import FaceVerification from "@/components/FaceVerification";
 
 const attendanceData = [
   { day: "Mon", percentage: 92 },
@@ -29,14 +33,52 @@ const recentActivities = [
 export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [userData, setUserData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchUserData() {
+      const storedUser = localStorage.getItem('user');
+      if (storedUser) {
+        const user = JSON.parse(storedUser);
+        
+        // Fetch full student data from Supabase
+        const { data: studentData, error } = await supabase
+          .from('students')
+          .select('*')
+          .eq('user_id', user.id)
+          .single();
+        
+        if (studentData) {
+          setUserData({ ...user, students: studentData });
+        } else {
+          setUserData(user);
+        }
+      }
+      setLoading(false);
+    }
+    fetchUserData();
+  }, []);
 
   const menuItems = [
     { id: "overview", label: "Overview", icon: Home },
     { id: "fees", label: "Fees & Billing", icon: Receipt },
     { id: "complaints", label: "Complaints", icon: AlertCircle },
     { id: "leave", label: "Leave Requests", icon: Calendar },
+    { id: "attendance", label: "Mark Attendance", icon: Camera },
     { id: "mess", label: "Mess Menu", icon: Utensils },
   ];
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -54,8 +96,12 @@ export default function StudentDashboard() {
                   <User className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-sm font-semibold text-gray-900">John Doe</h1>
-                  <p className="text-xs text-gray-500">Room 301-A • CSE Dept</p>
+                  <h1 className="text-sm font-semibold text-gray-900">
+                    {userData?.students?.name || userData?.email || "Student"}
+                  </h1>
+                  <p className="text-xs text-gray-500">
+                    {userData?.students?.room_number || "Not Assigned"} • {userData?.students?.roll_number || "CSE Dept"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -94,7 +140,13 @@ export default function StudentDashboard() {
                 </AnimatePresence>
               </div>
               
-              <button className="flex items-center space-x-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+              <button 
+                onClick={() => {
+                  localStorage.removeItem('user');
+                  window.location.href = '/';
+                }}
+                className="flex items-center space-x-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              >
                 <LogOut className="w-4 h-4" />
                 <span className="text-sm font-medium">Logout</span>
               </button>
@@ -151,7 +203,7 @@ export default function StudentDashboard() {
               {/* Stats Grid */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {[
-                  { label: "Room Number", value: "301-A", icon: Home, color: "bg-blue-500", subtext: "Block A • 3rd Floor" },
+                  { label: "Room Number", value: userData?.students?.room_number || "N/A", icon: Home, color: "bg-blue-500", subtext: "Block A • 3rd Floor" },
                   { label: "Attendance", value: "91%", icon: TrendingUp, color: "bg-green-500", subtext: "Above average" },
                   { label: "Pending Fees", value: "$0", icon: Receipt, color: "bg-purple-500", subtext: "All paid" },
                   { label: "Active Complaints", value: "1", icon: AlertCircle, color: "bg-orange-500", subtext: "In progress" },
@@ -391,6 +443,49 @@ export default function StudentDashboard() {
                   </div>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === "attendance" && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-8"
+            >
+              <div className="text-center mb-8">
+                <h2 className="text-2xl font-bold text-gray-900">AI Face Attendance</h2>
+                <p className="text-gray-600 mt-2">Verify your identity to mark attendance automatically</p>
+              </div>
+              
+              <FaceVerification 
+                mode="attendance"
+                onVerified={(student) => {
+                  toast.success(`Attendance marked for ${student.name}`);
+                  setActiveTab("overview");
+                }}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "leave" && (
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-6"
+            >
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Leave Requests</h2>
+              <p className="text-gray-600">Leave management feature coming soon...</p>
+            </motion.div>
+          )}
+
+          {activeTab === "mess" && (
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-6"
+            >
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Mess Menu</h2>
+              <p className="text-gray-600">Mess menu feature coming soon...</p>
             </motion.div>
           )}
         </main>

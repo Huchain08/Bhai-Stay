@@ -4,24 +4,35 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { supabase } from "@/lib/supabase";
 
 export default function AdminLogin() {
   const router = useRouter();
-  const [adminId, setAdminId] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Demo credentials check
-    if (adminId === "admin" && password === "admin123") {
-      toast.success("Admin access granted!");
-      setTimeout(() => {
-        router.push("/admin/dashboard");
-      }, 1000);
-    } else {
-      toast.error("Invalid credentials. Try admin/admin123");
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("email", email)
+      .eq("password_hash", password)
+      .eq("role", "admin")
+      .single();
+
+    if (error || !data) {
+      toast.error("Invalid credentials");
+      setLoading(false);
+      return;
     }
+
+    localStorage.setItem("admin_user", JSON.stringify(data));
+    toast.success("Welcome Admin!");
+    router.push("/admin/dashboard");
   };
 
   return (
@@ -41,52 +52,41 @@ export default function AdminLogin() {
 
         <form onSubmit={handleLogin} className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Admin ID
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
             <input
-              type="text"
-              value={adminId}
-              onChange={(e) => setAdminId(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="Enter admin ID"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500"
+              placeholder="admin1@hostel.com"
+              required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="Enter password"
+              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500"
+              placeholder="admin123"
+              required
             />
-          </div>
-
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
-            <strong>Demo credentials:</strong><br />
-            ID: <code>admin</code><br />
-            Pass: <code>admin123</code>
           </div>
 
           <button
             type="submit"
-            className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold hover:bg-purple-700 transition-all transform hover:scale-[1.02]"
+            disabled={loading}
+            className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold hover:bg-purple-700 disabled:opacity-50"
           >
-            Login as Admin
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
 
-        <div className="mt-6 text-center">
-          <button
-            onClick={() => router.push("/role-selection")}
-            className="text-gray-600 hover:text-gray-800 text-sm"
-          >
-            ← Back to role selection
-          </button>
+        <div className="mt-6 p-4 bg-purple-50 rounded-lg">
+          <p className="text-xs text-purple-800 font-medium">Demo:</p>
+          <p className="text-xs text-purple-700">admin1@hostel.com / admin123</p>
         </div>
       </motion.div>
     </div>

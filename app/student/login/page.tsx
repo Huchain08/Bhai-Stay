@@ -1,28 +1,51 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { GraduationCap, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
+import { supabase } from "@/lib/supabase";
 
 export default function StudentLogin() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
     
-    // For demo purposes - in production, verify with backend
-    if (email && password) {
-      toast.success("Login successful!");
+    try {
+      // Query Supabase for user
+      const { data: userData, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', email)
+        .eq('password_hash', password)
+        .eq('role', 'student')
+        .single();
+
+      if (error || !userData) {
+        toast.error("Invalid email or password");
+        setLoading(false);
+        return;
+      }
+
+      // Store user data in localStorage
+      localStorage.setItem('user', JSON.stringify(userData));
+      
+      toast.success("Login successful! Redirecting...");
+      
       setTimeout(() => {
         router.push("/student/dashboard");
       }, 1000);
-    } else {
-      toast.error("Please fill in all fields");
+    } catch (err) {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -54,6 +77,7 @@ export default function StudentLogin() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="student@college.edu"
+                required
               />
             </div>
           </div>
@@ -70,6 +94,7 @@ export default function StudentLogin() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter your password"
+                required
               />
               <button
                 type="button"
@@ -93,9 +118,10 @@ export default function StudentLogin() {
 
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition-all transform hover:scale-[1.02]"
+            disabled={loading}
+            className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition-all transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Login
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
 
@@ -106,6 +132,12 @@ export default function StudentLogin() {
           >
             ← Back to role selection
           </button>
+        </div>
+
+        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-xs text-blue-800 font-medium mb-1">Demo Credentials:</p>
+          <p className="text-xs text-blue-700">Email: s001@college.edu</p>
+          <p className="text-xs text-blue-700">Password: student123</p>
         </div>
       </motion.div>
     </div>
